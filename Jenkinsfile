@@ -1,5 +1,6 @@
 
 pipeline {
+
     agent any
 
     tools {
@@ -41,15 +42,25 @@ pipeline {
                 }
             }
         }
+
+        stage('SonarQube Analysis') {
+            steps {
+                echo 'Starting SonarQube analysis...'
+
+                withSonarQubeEnv('SonarQube-Local') {
+                    bat 'mvn sonar:sonar -Dsonar.projectKey=mocktest02 -Dsonar.projectName=mocktest02'
+                }
+            }
+        }
     }
 
     post {
         success {
-            echo 'Initial Build and Testing completed successfully!'
+            echo 'Build, Testing and SonarQube Analysis completed successfully!'
         }
 
         failure {
-            echo 'Build failed. Check console output.'
+            echo 'Pipeline failed. Check console output.'
         }
     }
 }
