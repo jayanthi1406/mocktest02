@@ -3,6 +3,10 @@ pipeline {
 
     agent any
 
+    environment {
+        DOCKER_REPO = 'jayanthi1406/mocktest02'
+    }
+
     tools {
         maven 'maven3'
     }
@@ -43,6 +47,13 @@ pipeline {
             }
         }
 
+        stage('Package') {
+            steps {
+                echo 'Creating Maven JAR...'
+                bat 'mvn package -DskipTests'
+            }
+        }
+
         stage('SonarQube Analysis') {
             steps {
                 echo 'Starting SonarQube analysis...'
@@ -52,11 +63,67 @@ pipeline {
                 }
             }
         }
+
+        stage('Docker Build') {
+            steps {
+                echo 'Building Docker image...'
+                bat 'docker build -t %DOCKER_REPO%:%BUILD_NUMBER% .'
+            }
+        }
+
+        stage('Docker Tag') {
+            steps {
+                echo 'Creating latest tag...'
+                bat 'docker tag %DOCKER_REPO%:%BUILD_NUMBER% %DOCKER_REPO%:latest'
+            }
+        }
+
+        stage('Push to Docker Hub') {
+            steps {
+                withCredentials([
+                    usernamePassword(
+                        credentialsId: 'docker-creds',
+                        usernameVariable: 'DOCKER_USERNAME',
+                        passwordVariable: 'DOCKER_PASSWORD'
+                    )
+                ]) {
+                    bat '''
+                        @echo off
+
+                        echo Logging into Docker Hub...
+
+                        powershell.exe -NoProfile -NonInteractive -Command "$env:DOCKER_PASSWORD | docker login --username $env:DOCKER_USERNAME --password-stdin; exit $LASTEXITCODE"
+
+                        if errorlevel 1 exit /b 1
+
+                        echo Pushing build image...
+                        docker push %DOCKER_REPO%:%BUILD_NUMBER%
+
+                        if errorlevel 1 (
+                            docker logout
+                            exit /b 1
+                        )
+
+                        echo Pushing latest image...
+                        docker push %DOCKER_REPO%:latest
+
+                        if errorlevel 1 (
+                            docker logout
+                            exit /b 1
+                        )
+
+                        echo Both images pushed successfully!
+
+                        docker logout
+                    '''
+                }
+            }
+        }
     }
 
     post {
         success {
-            echo 'Build, Testing and SonarQube Analysis completed successfully!'
+            echo 'ATM DevOps Pipeline completed successfully!'
         }
 
         failure {
