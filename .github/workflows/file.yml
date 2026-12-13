@@ -1,4 +1,4 @@
-ame: Maven Build and Docker Push
+name: Maven Build and Docker Push
 
 on:
   push:
